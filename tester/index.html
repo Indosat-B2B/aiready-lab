@@ -2,56 +2,114 @@
 <html lang="id">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Sahabat-AI Chatbot Tester</title>
+  <title>B2B ICT Chatbot · Tester</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
   <script src="config.js"></script>
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <!-- ============ LOGIN ============ -->
+  <!-- SVG icon sprite -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="brand-grad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#FDB913" /><stop offset=".45" stop-color="#F0426F" /><stop offset="1" stop-color="#C2187A" />
+      </linearGradient>
+    </defs>
+    <symbol id="i-logo" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="9" fill="url(#brand-grad)"/><path d="M9 11.5a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-5l-4 3.2v-3.4a3 3 0 0 1-2-2.8z" fill="#fff"/><circle cx="13" cy="14.5" r="1.2" fill="#E0197D"/><circle cx="16" cy="14.5" r="1.2" fill="#E0197D"/><circle cx="19" cy="14.5" r="1.2" fill="#E0197D"/></symbol>
+    <symbol id="i-new" viewBox="0 0 24 24"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M17.5 3.5a2.1 2.1 0 0 1 3 3L13 14l-4 1 1-4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9.5 4.5v15" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4 3.5V16h0A2.5 2.5 0 0 1 5 13.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M7 11v9H4.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zm0 0 4-7a2 2 0 0 1 2.9 2.2L13 10h5.3a2 2 0 0 1 2 2.4l-1.3 6A2 2 0 0 1 17 20H7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><g transform="rotate(180 12 12)"><path d="M7 11v9H4.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zm0 0 4-7a2 2 0 0 1 2.9 2.2L13 10h5.3a2 2 0 0 1 2 2.4l-1.3 6A2 2 0 0 1 17 20H7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></g></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5M19 4v4h-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <!-- ============ LOGIN (mode live) ============ -->
   <main id="login-view" class="login-view" hidden>
-    <form id="login-form" class="card login-card" autocomplete="on">
-      <div class="brand-dot" aria-hidden="true"></div>
-      <h1 data-app-title>Sahabat-AI Chatbot Tester</h1>
-      <p class="muted" data-app-subtitle></p>
+    <form id="login-form" class="login-card" autocomplete="on">
+      <svg class="logo lg"><use href="#i-logo"/></svg>
+      <h1 data-bot-name>B2B ICT Chatbot</h1>
+      <span class="badge">Tester Internal</span>
+      <p class="muted">Masuk dengan akun yang diberikan admin.</p>
 
       <label for="email">Email</label>
-      <input id="email" name="email" type="email" required autocomplete="username" placeholder="nama@ioh.co.id" />
-
+      <input id="email" type="email" required autocomplete="username" placeholder="nama@ioh.co.id" />
       <label for="password">Password</label>
-      <input id="password" name="password" type="password" required autocomplete="current-password" />
+      <input id="password" type="password" required autocomplete="current-password" placeholder="••••••••" />
 
-      <button id="login-btn" type="submit" class="btn primary">Masuk</button>
+      <button id="login-btn" type="submit" class="btn-primary">Masuk</button>
       <p id="login-error" class="error" role="alert" hidden></p>
-      <p class="muted small">Akses hanya untuk akun yang didaftarkan admin. Belum punya akun? Hubungi admin.</p>
+      <p class="muted small center">Belum punya akun? Hubungi admin pengujian.</p>
     </form>
   </main>
 
-  <!-- ============ CHAT ============ -->
-  <div id="chat-view" class="chat-view" hidden>
-    <header class="topbar">
-      <div class="topbar-left">
-        <div class="brand-dot small" aria-hidden="true"></div>
-        <div>
-          <div class="title" data-app-title>Sahabat-AI Chatbot Tester</div>
-          <div class="muted small">Masuk sebagai <strong id="user-email"></strong></div>
+  <!-- ============ APP ============ -->
+  <div id="app" class="app" hidden>
+    <div id="scrim" class="scrim" hidden></div>
+
+    <aside id="sidebar" class="sidebar">
+      <div class="side-head">
+        <div class="brand"><svg class="logo"><use href="#i-logo"/></svg><span data-bot-name>B2B ICT Chatbot</span></div>
+        <button id="collapse-btn" class="icon-btn" type="button" title="Tutup sidebar"><svg><use href="#i-panel"/></svg></button>
+      </div>
+
+      <nav class="side-nav">
+        <button id="new-chat-btn" class="side-item" type="button"><svg><use href="#i-new"/></svg>Chat Baru</button>
+      </nav>
+
+      <div class="side-section">Riwayat</div>
+      <ul id="history" class="history"></ul>
+      <p id="history-empty" class="muted small history-empty">Belum ada percakapan.</p>
+
+      <div class="user-card">
+        <div id="avatar" class="avatar">?</div>
+        <div class="user-meta">
+          <div class="hello">Halo, <span id="user-name">user</span></div>
+          <div id="user-email" class="email"></div>
         </div>
+        <button id="logout-btn" class="icon-btn" type="button" title="Keluar"><svg><use href="#i-logout"/></svg></button>
       </div>
-      <div class="topbar-right">
-        <button id="new-chat-btn" class="btn ghost" type="button">＋ Percakapan baru</button>
-        <button id="logout-btn" class="btn ghost" type="button">Keluar</button>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button id="menu-btn" class="icon-btn" type="button" title="Buka sidebar"><svg><use href="#i-menu"/></svg></button>
+        <div class="bot-title"><span data-bot-name>B2B ICT Chatbot</span><span id="mode-badge" class="badge"></span></div>
+      </header>
+
+      <section id="stage" class="stage">
+        <div id="welcome" class="welcome">
+          <h2 id="greeting"></h2>
+          <div id="chips" class="chips"></div>
+        </div>
+        <div id="thread" class="thread" aria-live="polite"></div>
+      </section>
+
+      <div class="composer-wrap">
+        <form id="composer" class="composer">
+          <textarea id="query" rows="1" maxlength="4000" aria-label="Pertanyaan"></textarea>
+          <div class="composer-row">
+            <span id="char-hint" class="muted small"></span>
+            <button id="send-btn" class="send-btn" type="submit" title="Kirim" disabled><svg><use href="#i-send"/></svg></button>
+          </div>
+        </form>
+        <p id="footer-note" class="footer-note"></p>
       </div>
-    </header>
-
-    <section id="messages" class="messages" aria-live="polite"></section>
-
-    <form id="composer" class="composer">
-      <textarea id="query" rows="1" placeholder="Tulis pertanyaan… (Enter untuk kirim, Shift+Enter baris baru)" maxlength="4000" required></textarea>
-      <button id="send-btn" class="btn primary" type="submit">Kirim</button>
-    </form>
-    <p class="footnote muted small">Pertanyaan, jawaban, dan feedback Anda dicatat untuk evaluasi chatbot.</p>
+    </main>
   </div>
+
+  <div id="toast" class="toast" hidden></div>
 </body>
 </html>

@@ -1,18 +1,28 @@
 // =====================================================================
-// Konfigurasi web tester — SATU-SATUNYA file yang perlu Anda isi.
-// Nilai di sini AMAN untuk publik (publishable key memang didesain
-// untuk dipakai di browser). JANGAN taruh API key Sahabat-AI di sini.
+// Konfigurasi web chat — file yang perlu Anda sesuaikan.
+// Nilai di sini AMAN untuk publik. JANGAN taruh API key Sahabat-AI di sini.
 // =====================================================================
 window.APP_CONFIG = {
-  // Supabase → Project Settings → API Keys / Data API
+  // "demo" : jawaban contoh, tanpa login — untuk melihat & menyesuaikan tampilan.
+  // "live" : login Supabase + jawaban dari chatbot Sahabat-AI (lewat Edge Function "chat").
+  MODE: "demo",
+
+  // Wajib diisi untuk MODE "live" (Supabase → Project Settings → API Keys)
   SUPABASE_URL: "https://YOUR-PROJECT-REF.supabase.co",
   SUPABASE_PUBLISHABLE_KEY: "sb_publishable_xxxxxxxxxxxxxxxxxxxxxxxx",
 
   // Tampilan
-  APP_TITLE: "Sahabat-AI Chatbot Tester",
-  APP_SUBTITLE: "Uji coba chatbot untuk business user",
-  WELCOME_MESSAGE: "Halo! Silakan ajukan pertanyaan untuk menguji chatbot. Beri 👍 atau 👎 di setiap jawaban supaya tim bisa memperbaiki knowledge base.",
+  CHATBOT_NAME: "B2B ICT Chatbot",
+  GREETING: "Ada yang bisa dibantu hari ini?",
+  PLACEHOLDER: "Tanya apa saja tentang layanan B2B ICT…",
+  SUGGESTIONS: [
+    { icon: "💼", text: "Apa saja layanan B2B ICT yang tersedia?" },
+    { icon: "☁️", text: "Jelaskan solusi cloud untuk perusahaan" },
+    { icon: "🔒", text: "Bagaimana solusi keamanan siber untuk bisnis?" },
+    { icon: "📞", text: "Bagaimana cara menghubungi tim sales?" },
+  ],
+  FOOTER: "Versi pengujian internal · Pertanyaan & jawaban dicatat untuk evaluasi chatbot.",
 
-  // Hanya untuk validasi di form login (pengamanan sesungguhnya ada di server)
+  // Validasi di form login (pengamanan sesungguhnya ada di server)
   ALLOWED_EMAIL_DOMAIN: "ioh.co.id",
 };

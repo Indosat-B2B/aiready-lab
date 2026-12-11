@@ -27,11 +27,22 @@ Web sederhana untuk business user menguji chatbot yang dibangun di **Sahabat-AI 
 
 ---
 
+## Mode demo → live
+
+`config.js` punya pengaturan `MODE`:
+
+- **`"demo"`** (bawaan): web bisa langsung dibuka tanpa login, dan jawabannya hanya contoh. Pakai mode ini untuk mencoba dan menyesuaikan tampilan selagi chatbot belum live.
+- **`"live"`**: wajib login, dan jawaban datang dari chatbot Sahabat-AI. Ganti ke mode ini setelah Langkah 1–5 di bawah selesai.
+
+Untuk pindah ke live, cukup ubah satu baris di `config.js` menjadi `MODE: "live",` lalu commit.
+
+---
+
 ## Isi repo
 
 | File | Fungsi |
 |---|---|
-| `index.html`, `style.css`, `app.js` | UI login + chat (yang di-host GitHub Pages) |
+| `index.html`, `style.css`, `app.js` | Web app chat: login, sidebar riwayat, streaming jawaban, 👍/👎, salin, jawab ulang |
 | `config.js` | **Satu-satunya file yang perlu Anda isi** di sisi web |
 | `supabase/functions/chat/index.ts` | Proxy aman ke API Sahabat-AI |
 | `sql/01_setup.sql` | Membuat tabel log + aturan keamanan (jalankan sekali) |
@@ -125,7 +136,7 @@ supabase functions deploy chat --no-verify-jwt
    git remote add origin https://github.com/USERNAME/sahabat-chat-tester.git
    git push -u origin main
    ```
-3. Edit **`config.js`** dan isi `SUPABASE_URL` serta `SUPABASE_PUBLISHABLE_KEY` dari Langkah 2, lalu commit.
+3. Edit **`config.js`**: isi `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY` dari Langkah 2, ubah `MODE` menjadi `"live"`, lalu commit.
 4. Buka **Settings → Pages**, pilih *Source*: **Deploy from a branch**, lalu branch **main** dan folder **/ (root)**, kemudian **Save**.
 5. Tunggu ±1 menit. Web tersedia di `https://USERNAME.github.io/tester/` (kalau pakai repo `USERNAME.github.io`) atau `https://USERNAME.github.io/NAMA-REPO/tester/`.
 6. Kembali ke Supabase Secrets dan pastikan `ALLOWED_ORIGINS` = `https://USERNAME.github.io`, **tanpa** `/tester` dan tanpa `/` di akhir.
@@ -153,7 +164,8 @@ Admin melihat **semua** data. Setiap business user hanya bisa menulis datanya se
 ## Mengubah tampilan (custom UI)
 
 - **Warna, font, radius**: ubah variabel di bagian atas `style.css` (`--accent`, `--bg`, dll).
-- **Judul, subjudul, pesan sambutan**: ubah di `config.js`.
+- **Nama chatbot, sapaan, placeholder, tombol saran pertanyaan, catatan kaki**: ubah di `config.js` (`CHATBOT_NAME`, `GREETING`, `PLACEHOLDER`, `SUGGESTIONS`, `FOOTER`).
+- **Logo**: ikon gradasi di `index.html` (`<symbol id="i-logo">`). Bisa diganti SVG lain.
 - **Layout**: ubah `index.html`. Logika chat ada di `app.js`.
 - Commit dan push, lalu GitHub Pages otomatis ter-update dalam ±1 menit. Lakukan *hard refresh* (Cmd+Shift+R) kalau perubahan belum terlihat.
 
