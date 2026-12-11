@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Sahabat-AI Chatbot Tester</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="config.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <!-- ============ LOGIN ============ -->
+  <main id="login-view" class="login-view" hidden>
+    <form id="login-form" class="card login-card" autocomplete="on">
+      <div class="brand-dot" aria-hidden="true"></div>
+      <h1 data-app-title>Sahabat-AI Chatbot Tester</h1>
+      <p class="muted" data-app-subtitle></p>
+
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" required autocomplete="username" placeholder="nama@ioh.co.id" />
+
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" required autocomplete="current-password" />
+
+      <button id="login-btn" type="submit" class="btn primary">Masuk</button>
+      <p id="login-error" class="error" role="alert" hidden></p>
+      <p class="muted small">Akses hanya untuk akun yang didaftarkan admin. Belum punya akun? Hubungi admin.</p>
+    </form>
+  </main>
+
+  <!-- ============ CHAT ============ -->
+  <div id="chat-view" class="chat-view" hidden>
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-dot small" aria-hidden="true"></div>
+        <div>
+          <div class="title" data-app-title>Sahabat-AI Chatbot Tester</div>
+          <div class="muted small">Masuk sebagai <strong id="user-email"></strong></div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button id="new-chat-btn" class="btn ghost" type="button">＋ Percakapan baru</button>
+        <button id="logout-btn" class="btn ghost" type="button">Keluar</button>
+      </div>
+    </header>
+
+    <section id="messages" class="messages" aria-live="polite"></section>
+
+    <form id="composer" class="composer">
+      <textarea id="query" rows="1" placeholder="Tulis pertanyaan… (Enter untuk kirim, Shift+Enter baris baru)" maxlength="4000" required></textarea>
+      <button id="send-btn" class="btn primary" type="submit">Kirim</button>
+    </form>
+    <p class="footnote muted small">Pertanyaan, jawaban, dan feedback Anda dicatat untuk evaluasi chatbot.</p>
+  </div>
+</body>
+</html>
