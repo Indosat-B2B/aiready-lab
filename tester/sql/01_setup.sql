@@ -1,23 +1,36 @@
 -- =====================================================================
--- Sahabat-AI Chatbot Tester — setup database
+-- AI Ready in Minutes · Testing — setup database
 -- Jalankan SEKALI di Supabase: SQL Editor → New query → paste → Run
+--
+-- Ketiga tabel di bawah TIDAK bisa dibaca dari browser/publik.
+-- Hanya Edge Function "tester-api" (pakai secret key) dan Anda di
+-- Supabase Dashboard yang bisa mengakses isinya.
 -- =====================================================================
 
--- 1) Log siapa yang masuk / membuka web
-create table if not exists public.access_log (
-  id          bigint generated always as identity primary key,
-  user_id     uuid        not null default auth.uid() references auth.users (id) on delete cascade,
-  email       text        not null default (auth.jwt() ->> 'email'),
-  event       text        not null check (event in ('login', 'open', 'logout')),
-  user_agent  text,
+-- 1) Allowlist: email yang boleh login. Kelola lewat Table Editor.
+--    JANGAN tulis daftar email di file repo (repo-nya publik).
+create table if not exists public.allowed_emails (
+  email       text primary key check (email = lower(email)),
+  full_name   text,
+  active      boolean     not null default true,
+  note        text,
   created_at  timestamptz not null default now()
 );
 
--- 2) Log setiap pertanyaan + jawaban chatbot (ditulis oleh Edge Function)
+-- 2) Log akses: login, buka halaman, logout, dan percobaan login yang ditolak
+create table if not exists public.access_log (
+  id          bigint generated always as identity primary key,
+  email       text        not null,
+  event       text        not null check (event in ('login', 'open', 'logout', 'denied')),
+  user_agent  text,
+  ip          text,
+  created_at  timestamptz not null default now()
+);
+
+-- 3) Log setiap pertanyaan + jawaban chatbot
 create table if not exists public.chat_log (
   id               bigint generated always as identity primary key,
-  user_id          uuid        not null default auth.uid() references auth.users (id) on delete cascade,
-  email            text        not null default (auth.jwt() ->> 'email'),
+  email            text        not null,
   conversation_id  text        not null,
   message_id       text        not null unique,
   action           text        not null default 'conversation',
@@ -31,39 +44,23 @@ create table if not exists public.chat_log (
   created_at       timestamptz not null default now()
 );
 
-create index if not exists chat_log_user_created_idx on public.chat_log (user_id, created_at desc);
-create index if not exists access_log_created_idx   on public.access_log (created_at desc);
+create index if not exists chat_log_email_created_idx on public.chat_log (email, created_at desc);
+create index if not exists access_log_created_idx     on public.access_log (created_at desc);
 
--- 3) Row Level Security: user hanya bisa menulis/membaca baris miliknya sendiri.
---    Anda (admin) tetap bisa melihat SEMUA data lewat Table Editor / SQL Editor.
-alter table public.access_log enable row level security;
-alter table public.chat_log   enable row level security;
+-- 4) Kunci rapat: RLS aktif TANPA policy = tidak ada akses lewat API publik.
+alter table public.allowed_emails enable row level security;
+alter table public.access_log     enable row level security;
+alter table public.chat_log       enable row level security;
 
-drop policy if exists "insert own access" on public.access_log;
-create policy "insert own access" on public.access_log
-  for insert to authenticated
-  with check (user_id = auth.uid() and email = (auth.jwt() ->> 'email'));
+revoke all on public.allowed_emails from anon, authenticated;
+revoke all on public.access_log     from anon, authenticated;
+revoke all on public.chat_log       from anon, authenticated;
 
-drop policy if exists "insert own chat" on public.chat_log;
-create policy "insert own chat" on public.chat_log
-  for insert to authenticated
-  with check (user_id = auth.uid() and email = (auth.jwt() ->> 'email'));
-
-drop policy if exists "read own chat" on public.chat_log;
-create policy "read own chat" on public.chat_log
-  for select to authenticated
-  using (user_id = auth.uid());
-
-drop policy if exists "feedback own chat" on public.chat_log;
-create policy "feedback own chat" on public.chat_log
-  for update to authenticated
-  using (user_id = auth.uid())
-  with check (user_id = auth.uid());
-
--- User hanya boleh mengubah kolom feedback, bukan isi chat.
-revoke update on public.chat_log from authenticated;
-grant  update (feedback, feedback_note) on public.chat_log to authenticated;
-
--- Pengunjung yang belum login tidak boleh menyentuh tabel ini sama sekali.
-revoke all on public.access_log from anon;
-revoke all on public.chat_log   from anon;
+-- 5) Contoh menambah email (ganti dengan email asli, jalankan di SQL Editor):
+-- insert into public.allowed_emails (email, full_name) values
+--   ('nama.satu@ioh.co.id', 'Nama Satu'),
+--   ('nama.dua@ioh.co.id',  'Nama Dua')
+-- on conflict (email) do update set active = true;
+--
+-- Menonaktifkan akses seseorang (langsung berlaku, sesi aktifnya ikut ditolak):
+-- update public.allowed_emails set active = false where email = 'nama.satu@ioh.co.id';

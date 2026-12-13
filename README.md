@@ -1,45 +1,34 @@
-# AI Ready Lab
+# AI Ready in Minutes · Testing
 
-A lab for testing chatbots deployed on the **AI Ready Platform (Sahabat-AI as a Service)** with business users. It has two parts:
+A lab for testing chatbots deployed on the **AI Ready Platform (Sahabat-AI as a Service)** with a small group of internal business users.
 
-1. **B2B Product Portfolio**: an Indosat Business product knowledge site. It is the website registered in the Sahabat-AI portal, and the chatbot's knowledge base is scraped from it.
-2. **AI Assistant Tester**: a chat web app where invited business users test the chatbot and rate its answers.
+- **Login page** (`index.html`): testers sign in with their work email, without a password. Only emails on a private allowlist can get in.
+- **Tester** (`tester/`): a chat web app where testers ask the chatbot questions, rate answers with 👍/👎, and see only their own chats.
+- **Admin view**: Supabase shows who logged in, what they asked, the chatbot's answers and their feedback.
 
 | | URL |
 |---|---|
-| Product portfolio (registered website) | https://indosat-b2b.github.io/aiready-lab/ |
-| AI Assistant tester | https://indosat-b2b.github.io/aiready-lab/tester/ |
+| Login (also the website registered in the Sahabat-AI portal) | https://indosat-b2b.github.io/aiready-lab/ |
+| Tester | https://indosat-b2b.github.io/aiready-lab/tester/ |
 
-Both are static pages hosted on **GitHub Pages**. Every push to `main` redeploys the site within 1–2 minutes.
+The chatbot's knowledge comes from documents uploaded to the AI agent in the Sahabat-AI portal, not from this website. This is an internal testing environment, **not an official Indosat website**.
 
 ---
 
 ## How it works
 
 ```
-                        ┌─────────────────────────────── GitHub Pages ───────────────────────────────┐
-                        │                                                                            │
- Sahabat-AI portal ───► │  /            Product portfolio (index.html)                               │
- (scrapes content,      │               • product knowledge for the chatbot                          │
-  checks script)        │               • Sahabat-AI script in <head>                                │
-                        │                                                                            │
- Business users ──────► │  /tester/     Chat web app (login, chat, 👍/👎 feedback)                    │
-                        └──────────────────────────────┬─────────────────────────────────────────────┘
-                                                       │ login + chat (MODE "live")
-                                                       ▼
-                        ┌────────────────────────── Supabase (free tier) ─────────────────────────────┐
-                        │  Auth          email + password, accounts created by admin only            │
-                        │  Edge Function "chat"   holds the Sahabat-AI API key, checks login,        │
-                        │                         streams answers, logs every Q&A                    │
-                        │  Database      access_log (who logged in), chat_log (questions, answers,   │
-                        │                feedback)                                                   │
-                        └──────────────────────────────┬─────────────────────────────────────────────┘
-                                                       │ x-api-key (server-side only)
-                                                       ▼
-                                   Sahabat-AI API  /chat/conversation  (SSE stream)
+ Tester's browser                         Supabase (free tier)                              Sahabat-AI
+┌────────────────────┐   email    ┌──────────────────────────────────────────┐
+│ index.html (login) │ ─────────► │ Edge Function "tester-api"               │
+│                    │ ◄─ token ─ │  • checks email against allowed_emails   │
+│ tester/ (chat)     │   chat     │  • holds the Sahabat-AI API key          │  x-api-key
+│                    │ ─────────► │  • forwards questions ───────────────────┼────────────► /chat/conversation
+│                    │ ◄─ stream ─│  • logs to access_log and chat_log       │ ◄─── SSE ───
+└────────────────────┘            └──────────────────────────────────────────┘
 ```
 
-The Sahabat-AI **API key is never in this repository or in the browser**. It is stored only as a Supabase secret.
+Things that **never** appear in this repository or in the browser: the Sahabat-AI API key, the Supabase secret key, the session signing secret, and the email allowlist. They live only in Supabase (Secrets and a locked database table).
 
 ---
 
@@ -47,129 +36,81 @@ The Sahabat-AI **API key is never in this repository or in the browser**. It is 
 
 ```
 .
-├── index.html            Product portfolio page (registered in the Sahabat-AI portal)
-├── site.css              Styles for the portfolio page
-├── assets/
-│   ├── ioh-logo.png          IOH logo for light backgrounds
-│   └── ioh-logo-white.png    IOH logo for dark backgrounds
-└── tester/               AI Assistant tester web app
-    ├── index.html, app.js, style.css
-    ├── config.js         ← the only file to edit when going live
-    ├── README.md         Detailed setup guide (Bahasa Indonesia)
+├── index.html                 Login page (keep the Sahabat-AI portal <script> in <head>)
+└── tester/
+    ├── index.html, app.js, style.css   Chat web app
+    ├── session.js             Shared login session helper (login page + tester)
+    ├── config.js              ← MODE and API_URL; the only file to edit when going live
+    ├── README.md              Step-by-step setup guide (Bahasa Indonesia)
     ├── sql/
-    │   ├── 01_setup.sql      Creates log tables and security rules (run once)
-    │   └── 02_laporan.sql    Report queries: logins, questions, feedback, errors
+    │   ├── 01_setup.sql           Tables: allowed_emails, access_log, chat_log (run once)
+    │   └── 02_laporan.sql         Admin reports: who tested, questions, 👎 answers, errors, daily usage
     └── supabase/
         ├── config.toml
-        └── functions/chat/index.ts   Secure proxy to the Sahabat-AI API
+        └── functions/tester-api/index.ts   Backend: login, chat, feedback, logout
 ```
 
 ---
 
-## Tester modes
+## Modes
 
-The tester runs in one of two modes, set in `tester/config.js`:
+Set `MODE` in `tester/config.js`:
 
-| Mode | Login | Answers | When to use |
-|---|---|---|---|
-| `MODE: "demo"` | none | sample answers generated in the browser | UI preview, before the chatbot is live |
-| `MODE: "live"` | email + password | real answers from the Sahabat-AI chatbot | testing with business users |
+| Mode | Login | Answers |
+|---|---|---|
+| `"demo"` | any `@ioh.co.id` email, no server check | sample answers generated in the browser |
+| `"live"` | email checked against the allowlist on the server | real answers from the Sahabat-AI chatbot |
 
 ---
 
 ## Going live: checklist
 
-Full step-by-step instructions are in [`tester/README.md`](tester/README.md).
+Full instructions: [`tester/README.md`](tester/README.md).
 
-**Sahabat-AI portal**
-- [ ] Website registered: `https://indosat-b2b.github.io/aiready-lab/`
-- [ ] Portal script present in the `<head>` of `index.html`, and approved by admin
-- [ ] Knowledge base filled (website scrape and/or the **Documents** tab)
-- [ ] API key of type **API** (not SCRIPT) created in **Create Keys**
-- [ ] Key tested with `curl` (see `tester/README.md`, step 1)
-
-**Supabase**
-- [ ] Project created (region: Singapore)
+- [ ] Sahabat-AI: API key of type **API** created and tested with `curl`
+- [ ] Sahabat-AI: knowledge documents uploaded to the AI agent
+- [ ] Supabase project created (region: Singapore)
 - [ ] `tester/sql/01_setup.sql` run in SQL Editor
-- [ ] *Allow new users to sign up* turned **off**
-- [ ] Tester accounts created (Authentication → Users → *Create new user*, *Auto Confirm*)
-- [ ] Edge Function `chat` deployed from `tester/supabase/functions/chat/index.ts`, with **Verify JWT off**
-- [ ] Secrets set:
-
-  | Secret | Value |
-  |---|---|
-  | `SAHABAT_API_KEY` | API key from the portal |
-  | `SAHABAT_CUSTOMER_ID` | Email of the portal account (Manage Account) |
-  | `ALLOWED_ORIGINS` | `https://indosat-b2b.github.io` |
-  | `ALLOWED_EMAIL_DOMAIN` | `ioh.co.id` *(optional, default)* |
-  | `DAILY_LIMIT` | `200` *(optional: max questions per user per day)* |
-
-**This repo**
-- [ ] `tester/config.js`: set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `MODE: "live"`
-- [ ] Log in at `/tester/`, ask a question, and confirm it appears in Supabase `chat_log`
+- [ ] Tester emails added to `allowed_emails` (in Supabase only, **never** in this repo)
+- [ ] Edge Function `tester-api` deployed with **Verify JWT off**
+- [ ] Secrets set: `SAHABAT_API_KEY`, `SAHABAT_CUSTOMER_ID`, `SB_ADMIN_KEY`, `SESSION_SECRET`, `ALLOWED_ORIGINS` (+ optional `DAILY_LIMIT`, `SESSION_HOURS`)
+- [ ] `tester/config.js`: `MODE: "live"` and `API_URL` set to the function URL
+- [ ] Test login and chat, then confirm entries in `access_log` and `chat_log`
 
 ---
 
-## Monitoring the test
+## Managing testers
+
+In Supabase **Table Editor → `allowed_emails`**:
+- **Add**: insert a row with the email (lowercase) and full name.
+- **Revoke**: set `active` to `false`. This takes effect immediately, and the person's current session stops working.
+
+Rejected login attempts are logged in `access_log` as `denied`.
+
+## Monitoring
 
 | What | Where |
 |---|---|
-| Who has access and when they last logged in | Supabase → Authentication → Users |
-| Every login, page open and logout | Table `access_log` |
-| Every question, answer, latency, error and 👍/👎 | Table `chat_log` |
-| Summaries (per-user activity, 👎 answers, errors) | Run queries from `tester/sql/02_laporan.sql` in SQL Editor; export to CSV |
-| Conversations on the Sahabat-AI side | Portal → **Conversation History**. Conversation IDs are prefixed with the tester's name, e.g. `budi.santoso--3f2a…` |
-
-Each tester only sees their own chat history. Admins see everything through Supabase.
-
----
-
-## Customising
-
-**Portfolio page** (`index.html`, `site.css`)
-- Colours: CSS variables at the top of `site.css` (`--magenta`, `--teal`, `--yellow`, …).
-- Products: each product is an `<article class="card">` inside its pillar section in `index.html`. To add, remove or rename products, edit the cards directly, and keep the `data-search` text in lowercase so search keeps working.
-- **Do not remove** the Sahabat-AI `<script … data-airim-code="…">` line in the `<head>`. The portal uses it to verify the website.
-
-**Tester** (`tester/`)
-- Chatbot name, greeting, placeholder, suggested questions and footer note: `tester/config.js`.
-- Colours: CSS variables at the top of `tester/style.css`.
-- Logo: the `<symbol id="i-logo">` SVG in `tester/index.html`.
-
-**Test locally before pushing**
-```bash
-python3 -m http.server 8000
-# portfolio: http://localhost:8000/      tester: http://localhost:8000/tester/
-```
-For live mode locally, add `http://localhost:8000` to the `ALLOWED_ORIGINS` secret (comma-separated).
-
-After pushing, wait for the green ✅ in the **Actions** tab, then hard-refresh (Cmd+Shift+R).
+| Logins, page opens, logouts, denied attempts | `access_log` |
+| Questions, answers, latency, errors, 👍/👎 with notes | `chat_log` |
+| Per-user summary, 👎 answers, errors, daily usage (for token quota) | queries in `tester/sql/02_laporan.sql` |
+| Conversations on the Sahabat-AI side | Portal → **Conversation History**. IDs are prefixed with the tester's name, e.g. `budi.santoso--3f2a…` |
 
 ---
 
 ## Security notes
 
-- **Never commit the Sahabat-AI API key.** Keep it only in Supabase → Edge Functions → Secrets.
-- The Supabase **publishable key** (`sb_publishable_…`) in `tester/config.js` is designed to be public and is safe to commit. Never put the **secret key** (`sb_secret_…`) in this repo.
-- This repository and the GitHub Pages site are **public**. The portfolio page contains summary product messages only. Pricing, buyer personas and customer pain points are intentionally left out. Put the full catalogue in the portal's **Documents** tab, which is private, not on this site.
-- Tester access is limited to accounts created by an admin, and the proxy additionally rejects emails outside `@ioh.co.id`.
+- **Email-only login is a convenience for a short internal pilot, not strong authentication.** Anyone who knows an allowlisted email can sign in as that person. Keep the allowlist small, enable emails only during the test period, and don't use this setup for confidential data.
+- The allowlist, API key and secrets live only in Supabase. **Never commit them** to this public repository.
+- All three tables have Row Level Security enabled with no public policies. Only the Edge Function (via the secret key) and admins in the Supabase dashboard can read them.
+- The server never returns other testers' chats. Each tester's chat history is kept in their own browser, separately per email.
 - Testers are told in the UI that questions and answers are logged for evaluation.
 
 ---
 
 ## Troubleshooting
 
-| Symptom | Fix |
-|---|---|
-| Changes not visible | Check **Actions** for a green ✅, then hard-refresh. Make sure the files are in the right folder (root vs `tester/`). |
-| Tester shows "MODE live butuh SUPABASE_URL…" | Fill in `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `tester/config.js`. |
-| CORS error / *Failed to fetch* in the browser console | `ALLOWED_ORIGINS` must be exactly `https://indosat-b2b.github.io` (no path, no trailing slash), and **Verify JWT** must be off. |
-| "API key Sahabat-AI tidak valid" | Wrong key, or a SCRIPT key instead of an API key. |
-| "Kuota token Sahabat-AI habis" | Top up in the portal under **Buy Packages**. |
-| "Tidak bisa menghubungi API Sahabat-AI" | The API may restrict non-whitelisted networks. Ask the Sahabat-AI team about IP whitelisting. |
-| Supabase project paused | Free projects pause after about a week of inactivity. Click **Restore** in the dashboard. |
-
-More detail: [`tester/README.md`](tester/README.md) and Supabase → Edge Functions → `chat` → **Logs**.
+See the table in [`tester/README.md`](tester/README.md#troubleshooting). Function logs: Supabase → **Edge Functions → tester-api → Logs**.
 
 ---
 

@@ -1,198 +1,153 @@
-# Sahabat-AI Chatbot Tester
+# AI Ready in Minutes · Testing — panduan setup
 
-Web sederhana untuk business user menguji chatbot yang dibangun di **Sahabat-AI as a Service**.
+Web untuk business user menguji chatbot Sahabat-AI as a Service.
 
-- UI di-host gratis di **GitHub Pages**. Setiap `git push` langsung ter-deploy.
-- Login pakai **email + password** (bukan SSO). Hanya akun yang Anda buat yang bisa masuk.
-- **API key Sahabat-AI tidak pernah sampai ke browser.** Key disimpan di server proxy (Supabase Edge Function).
-- Tercatat **siapa yang masuk**, **apa yang ditanyakan**, **jawabannya**, dan **feedback 👍/👎**.
+- **Halaman login** (`../index.html`): user cukup memasukkan email kantor, tanpa password.
+- **Halaman tester** (`tester/`): chat dengan chatbot, beri 👍/👎, dan lihat riwayat chat **miliknya sendiri**.
+- **Allowlist email** disimpan di database Supabase (tabel `allowed_emails`). Tidak ada di GitHub, tidak terkirim ke browser.
+- **Admin** (Anda) melihat siapa yang login, apa yang ditanyakan, jawaban, dan feedback di Supabase.
 
 ```
- Browser business user                      Supabase (gratis)                        Sahabat-AI
-┌──────────────────────┐  login   ┌──────────────────────────────┐
-│ GitHub Pages         │ ───────► │ Auth (email+password)        │
-│ index.html / app.js  │          │                              │  x-api-key (rahasia)
-│                      │  chat    │ Edge Function "chat" ────────┼────────────────────► /chat/conversation
-│                      │ ───────► │  • cek login & domain email  │ ◄──── SSE stream ────
-│                      │ ◄─stream─│  • catat ke chat_log         │
-└──────────────────────┘          │ Database: access_log,chat_log│
-                                  └──────────────────────────────┘
+Browser tester                     Supabase (gratis)                              Sahabat-AI
+┌───────────────────┐  email   ┌────────────────────────────────────────┐
+│ index.html (login)│ ───────► │ Edge Function "tester-api"             │
+│                   │ ◄─token─ │  • cek email ke tabel allowed_emails   │
+│ tester/ (chat)    │  chat    │  • simpan API key Sahabat-AI           │  x-api-key
+│                   │ ───────► │  • teruskan pertanyaan ────────────────┼──────────► /chat/conversation
+│                   │ ◄─stream─│  • catat ke access_log & chat_log      │ ◄── SSE ──
+└───────────────────┘          └────────────────────────────────────────┘
 ```
 
-> **Kenapa butuh Supabase, tidak cukup GitHub Pages saja?** GitHub Pages hanya menyajikan file statis.
-> Semua yang ada di repo/HTML bisa dilihat siapa pun lewat *View Source*. Kalau API key ditaruh di HTML,
-> siapa pun bisa memakainya dan menghabiskan token wallet Anda. Login di sisi browser juga bisa
-> di-bypass. Karena itu key dan pengecekan login harus ada di server, dan Supabase menyediakan
-> keduanya secara gratis.
+> **Tentang keamanan login tanpa password:** siapa pun yang tahu email yang terdaftar bisa masuk atas nama email itu.
+> Ini cukup untuk uji coba internal yang singkat, tapi jangan dipakai untuk data rahasia atau periode panjang.
+> Untuk memperkecil risiko: aktifkan email hanya selama periode uji, dan nonaktifkan setelah selesai (lihat bagian Allowlist).
 
 ---
 
 ## Mode demo → live
 
-`config.js` punya pengaturan `MODE`:
+Pengaturan `MODE` ada di `tester/config.js`:
 
-- **`"demo"`** (bawaan): web bisa langsung dibuka tanpa login, dan jawabannya hanya contoh. Pakai mode ini untuk mencoba dan menyesuaikan tampilan selagi chatbot belum live.
-- **`"live"`**: wajib login, dan jawaban datang dari chatbot Sahabat-AI. Ganti ke mode ini setelah Langkah 1–5 di bawah selesai.
-
-Untuk pindah ke live, cukup ubah satu baris di `config.js` menjadi `MODE: "live",` lalu commit.
-
----
-
-## Isi repo
-
-| File | Fungsi |
-|---|---|
-| `index.html`, `style.css`, `app.js` | Web app chat: login, sidebar riwayat, streaming jawaban, 👍/👎, salin, jawab ulang |
-| `config.js` | **Satu-satunya file yang perlu Anda isi** di sisi web |
-| `supabase/functions/chat/index.ts` | Proxy aman ke API Sahabat-AI |
-| `sql/01_setup.sql` | Membuat tabel log + aturan keamanan (jalankan sekali) |
-| `sql/02_laporan.sql` | Query laporan: siapa masuk, pertanyaan, feedback, error |
-| `.nojekyll` | Supaya GitHub Pages menyajikan file apa adanya |
+| Mode | Login | Jawaban |
+|---|---|---|
+| `"demo"` (bawaan) | email `@ioh.co.id` apa pun diterima, tanpa cek server | contoh, dibuat di browser |
+| `"live"` | email dicek ke allowlist di server | dari chatbot Sahabat-AI |
 
 ---
 
-## Langkah 1 — Siapkan API key Sahabat-AI
+## Langkah 1 — API key Sahabat-AI
 
-1. Di portal **caas.sahabat-ai.com → Create Keys**, buat key bertipe **API** (bukan SCRIPT).
-2. Buka **Manage Account** dan catat email akun Anda. Email ini dipakai sebagai `customer_id` (contoh: `nur.fadiyah@ioh.co.id`).
-3. Pastikan knowledge base sudah terisi. Kalau scraping website belum disetujui, unggah file di tab **Documents**.
-4. **Tes key dulu dari Terminal di Mac** (ganti 2 nilai):
-
+1. Di portal Sahabat-AI, buka **Create Keys** dan buat key bertipe **API** (bukan SCRIPT).
+2. Di **Manage Account**, catat email akun portal. Email ini menjadi `SAHABAT_CUSTOMER_ID`.
+3. Tes key dari Terminal:
    ```bash
    curl -L -X POST https://api-sahabat-ai.ioh.co.id/digitalpartnership/sahabat-chat/chat/conversation \
-     -H "Content-Type: application/json" -H "x-source: API" \
-     -H "x-api-key: API_KEY_ANDA" --no-buffer \
+     -H "Content-Type: application/json" -H "x-source: API" -H "x-api-key: API_KEY_ANDA" --no-buffer \
      -d '{"customer_id":"EMAIL_AKUN_PORTAL","conversation_id":"tes-1","message_id":"msg-1","query":"Halo","files":[]}'
    ```
+   Kalau muncul baris `event: content_block_delta`, key Anda berfungsi.
 
-   Kalau muncul baris-baris `event: content_block_delta`, key Anda berfungsi.
+## Langkah 2 — Project Supabase
 
-## Langkah 2 — Buat project Supabase
+1. Di **supabase.com**, buat **New project** dengan region **Southeast Asia (Singapore)**.
+2. Buka **Project Settings → API Keys** dan salin **Secret key** (`sb_secret_...`). Key ini **rahasia**, hanya untuk Secrets di Langkah 5, jangan ditaruh di GitHub.
 
-1. Daftar/masuk di **supabase.com**, lalu buat **New project**. Pilih region **Southeast Asia (Singapore)** dan simpan database password-nya.
-2. Setelah project jadi, buka **Project Settings → API Keys** (atau tombol **Connect**) dan catat:
-   - **Project URL**, contoh `https://abcdxyz.supabase.co`
-   - **Publishable key**, contoh `sb_publishable_...`. Key ini memang boleh publik.
-   - ⚠️ **Secret key** (`sb_secret_...`) **jangan** dipakai di web ini.
+## Langkah 3 — Tabel database
 
-## Langkah 3 — Buat tabel log
+Buka **SQL Editor → New query**, paste isi `tester/sql/01_setup.sql`, lalu **Run**. Perintah ini membuat 3 tabel: `allowed_emails`, `access_log`, dan `chat_log`. Ketiganya terkunci dari akses publik.
 
-**SQL Editor → New query**, paste seluruh isi `sql/01_setup.sql`, lalu klik **Run**. Harus muncul *Success*.
+## Langkah 4 — Isi allowlist email
 
-## Langkah 4 — Kunci login supaya hanya akun buatan Anda yang bisa masuk
+Ada dua cara, pilih salah satu:
+- **SQL Editor**: jalankan perintah `insert` berisi daftar email Anda. Contohnya ada di bagian bawah `01_setup.sql`.
+- **Table Editor → `allowed_emails` → Insert row**: isi `email` (huruf kecil semua) dan `full_name`.
 
-1. **Authentication → Sign In / Providers**:
-   - Matikan **Allow new users to sign up**. Dengan begitu, orang lain tidak bisa mendaftar sendiri.
-   - Pastikan provider **Email** aktif.
-2. **Authentication → Users → Add user → Create new user**, lalu untuk setiap business user:
-   - Isi email `xxx@ioh.co.id` dan password awal.
-   - Centang **Auto Confirm User**.
-3. Kirim email + password ke masing-masing user lewat jalur pribadi (jangan di grup).
+⚠️ **Jangan simpan daftar email di file repo ini.** Repo-nya publik.
 
-> Untuk reset password atau mencabut akses: buka **Authentication → Users**, klik user, lalu pilih *Reset password* atau *Delete user*.
-
-## Langkah 5 — Deploy proxy (Edge Function) lewat Dashboard
-
-Tidak perlu install apa pun.
+## Langkah 5 — Deploy Edge Function `tester-api`
 
 1. Buka **Edge Functions → Deploy a new function → Via Editor**.
-2. Beri nama function **`chat`** (harus persis begini).
-3. Hapus contoh kode, paste seluruh isi `supabase/functions/chat/index.ts`, lalu klik **Deploy**.
-4. Buka pengaturan function `chat` (tab *Details*/*Settings*) dan **matikan "Verify JWT" / "Enforce JWT verification"**, lalu simpan.
-   Login tetap dicek di dalam kode. Toggle ini perlu dimatikan supaya browser bisa melakukan preflight CORS.
+2. Beri nama **`tester-api`** (harus persis).
+3. Paste seluruh isi `tester/supabase/functions/tester-api/index.ts`, lalu klik **Deploy**.
+4. Di pengaturan function, **matikan "Verify JWT"**. Function ini memakai token login sendiri.
 5. Buka **Edge Functions → Secrets** dan tambahkan:
 
    | Name | Value |
    |---|---|
-   | `SAHABAT_API_KEY` | API key tipe API dari Langkah 1 |
-   | `SAHABAT_CUSTOMER_ID` | Email akun portal Sahabat-AI |
-   | `ALLOWED_ORIGINS` | `https://USERNAME-GITHUB.github.io` (diisi lagi di Langkah 6) |
-   | `ALLOWED_EMAIL_DOMAIN` | `ioh.co.id` *(opsional, default sudah ini)* |
-   | `DAILY_LIMIT` | `200` *(opsional, batas pertanyaan per user per hari)* |
+   | `SAHABAT_API_KEY` | API key dari Langkah 1 |
+   | `SAHABAT_CUSTOMER_ID` | email akun portal dari Langkah 1 |
+   | `SB_ADMIN_KEY` | Secret key `sb_secret_...` dari Langkah 2 |
+   | `SESSION_SECRET` | teks acak minimal 32 karakter. Buat di Terminal: `openssl rand -hex 32` |
+   | `ALLOWED_ORIGINS` | `https://indosat-b2b.github.io` |
+   | `DAILY_LIMIT` | `30` *(opsional: batas pertanyaan per user per hari)* |
+   | `SESSION_HOURS` | `12` *(opsional: berapa jam login berlaku)* |
+
+6. Salin **URL function**-nya, contoh `https://abcdxyz.supabase.co/functions/v1/tester-api`.
 
 <details>
 <summary>Alternatif: deploy lewat Supabase CLI</summary>
 
 ```bash
-brew install supabase/tap/supabase
-supabase login
 supabase link --project-ref PROJECT_REF_ANDA
-supabase secrets set SAHABAT_API_KEY=... SAHABAT_CUSTOMER_ID=... ALLOWED_ORIGINS=https://USERNAME.github.io
-supabase functions deploy chat --no-verify-jwt
+supabase secrets set SAHABAT_API_KEY=... SAHABAT_CUSTOMER_ID=... SB_ADMIN_KEY=... SESSION_SECRET=$(openssl rand -hex 32) ALLOWED_ORIGINS=https://indosat-b2b.github.io
+supabase functions deploy tester-api --no-verify-jwt
 ```
 </details>
 
-## Langkah 6 — Publikasikan web di GitHub Pages
+## Langkah 6 — Nyalakan mode live
 
-> Kalau Anda sudah membuat repo `USERNAME.github.io` untuk mendaftarkan website di portal, **pakai repo yang sama**: upload folder `tester/` ini ke dalamnya, lalu lewati poin 1 dan 4 di bawah.
-
-1. Di GitHub, buka **New repository**, misalnya `sahabat-chat-tester`.
-   - **Public** kalau memakai akun GitHub gratis. Tidak masalah karena repo ini tidak berisi rahasia.
-   - **Private** bisa dipakai kalau Anda punya GitHub Pro/Team/Enterprise.
-2. Upload semua file repo ini, termasuk `.nojekyll`. Bisa lewat *Add file → Upload files*, atau:
-   ```bash
-   git init && git add . && git commit -m "Initial tester"
-   git branch -M main
-   git remote add origin https://github.com/USERNAME/sahabat-chat-tester.git
-   git push -u origin main
-   ```
-3. Edit **`config.js`**: isi `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY` dari Langkah 2, ubah `MODE` menjadi `"live"`, lalu commit.
-4. Buka **Settings → Pages**, pilih *Source*: **Deploy from a branch**, lalu branch **main** dan folder **/ (root)**, kemudian **Save**.
-5. Tunggu ±1 menit. Web tersedia di `https://USERNAME.github.io/tester/` (kalau pakai repo `USERNAME.github.io`) atau `https://USERNAME.github.io/NAMA-REPO/tester/`.
-6. Kembali ke Supabase Secrets dan pastikan `ALLOWED_ORIGINS` = `https://USERNAME.github.io`, **tanpa** `/tester` dan tanpa `/` di akhir.
-7. *(Opsional)* Buka **Supabase → Authentication → URL Configuration** dan isi **Site URL** dengan alamat GitHub Pages Anda.
-
-## Langkah 7 — Tes, lalu bagikan
-
-1. Buka URL GitHub Pages dan login dengan salah satu akun.
-2. Kirim pertanyaan. Jawaban akan muncul mengalir (streaming), lalu ada tombol 👍 👎 ↻.
-3. Cek **Table Editor → `chat_log`**. Pertanyaan Anda harus tercatat.
-4. Bagikan URL + kredensial ke business users.
+Di GitHub, edit **`tester/config.js`**:
+```js
+MODE: "live",
+API_URL: "https://abcdxyz.supabase.co/functions/v1/tester-api",
+```
+Commit, tunggu tab **Actions** menunjukkan ✅, lalu buka `https://indosat-b2b.github.io/aiready-lab/` dan masuk dengan email Anda.
+Cek **Table Editor → `access_log`**: login Anda harus tercatat.
 
 ---
 
-## Melihat siapa yang masuk & hasil pengujian
+## Allowlist: menambah, menonaktifkan, menghapus
 
-- **Authentication → Users** menampilkan daftar akun dan kolom *Last sign in*.
-- **Table Editor → `access_log`** mencatat setiap login, buka halaman, dan logout (email, waktu, browser).
-- **Table Editor → `chat_log`** mencatat setiap pertanyaan, jawaban, latensi, status error, dan feedback.
-- **SQL Editor** dengan query di `sql/02_laporan.sql` menyediakan ringkasan per user, daftar jawaban 👎, dan daftar error. Semua waktu dalam WIB. Hasilnya bisa di-*Export → CSV*.
-- Di portal Sahabat-AI, tab **Conversation History** juga menampilkan percakapannya. `conversation_id` diberi awalan nama user (contoh `budi.santoso--3f2a...`), jadi mudah dicocokkan.
+Kelola lewat **Table Editor → `allowed_emails`**:
 
-Admin melihat **semua** data. Setiap business user hanya bisa menulis datanya sendiri, dan tidak bisa membaca data user lain.
+| Mau apa | Caranya | Berlaku |
+|---|---|---|
+| Tambah tester | Insert row: `email` (huruf kecil), `full_name` | langsung |
+| Cabut akses | Ubah `active` jadi `false` | langsung, sesi yang sedang berjalan ikut ditolak |
+| Aktifkan lagi | Ubah `active` jadi `true` | langsung |
 
-## Mengubah tampilan (custom UI)
+Email yang ditolak saat mencoba login tercatat di `access_log` dengan event `denied`.
 
-- **Warna, font, radius**: ubah variabel di bagian atas `style.css` (`--accent`, `--bg`, dll).
-- **Nama chatbot, sapaan, placeholder, tombol saran pertanyaan, catatan kaki**: ubah di `config.js` (`CHATBOT_NAME`, `GREETING`, `PLACEHOLDER`, `SUGGESTIONS`, `FOOTER`).
-- **Logo**: ikon gradasi di `index.html` (`<symbol id="i-logo">`). Bisa diganti SVG lain.
-- **Layout**: ubah `index.html`. Logika chat ada di `app.js`.
-- Commit dan push, lalu GitHub Pages otomatis ter-update dalam ±1 menit. Lakukan *hard refresh* (Cmd+Shift+R) kalau perubahan belum terlihat.
+## Melihat siapa yang menguji
 
-**Tes lokal sebelum push:**
-```bash
-cd tester && python3 -m http.server 8000
-# buka http://localhost:8000
-# lalu tambahkan origin lokal ke secret: ALLOWED_ORIGINS=https://USERNAME.github.io,http://localhost:8000
-```
+- **`access_log`** mencatat `login`, `open` (membuka tester), `logout`, dan `denied` beserta waktu, IP, dan browser.
+- **`chat_log`** mencatat pertanyaan, jawaban, latensi, error, dan 👍/👎 beserta catatannya, per email.
+- **`tester/sql/02_laporan.sql`** berisi ringkasan per user, jawaban 👎, error, dan pemakaian per hari untuk memantau kuota. Semua waktu dalam WIB.
+
+**Privasi antar tester:** server tidak pernah mengirim chat orang lain ke browser. Riwayat chat di sidebar disimpan di browser masing-masing tester dan terpisah per email.
+
+## Mengubah tampilan
+
+- Nama aplikasi, nama chatbot, sapaan, contoh pertanyaan: `tester/config.js`.
+- Warna tester: variabel di bagian atas `tester/style.css`.
+- Halaman login: `index.html` di root. Gaya halamannya ada di dalam file itu sendiri.
+- **Jangan hapus** baris `<script ... data-airim-code="...">` di `<head>` `index.html`. Portal Sahabat-AI memakainya untuk verifikasi website.
 
 ## Troubleshooting
 
-| Gejala | Penyebab & solusi |
+| Gejala | Solusi |
 |---|---|
-| Halaman login menampilkan "config.js belum diisi" | Isi `SUPABASE_URL` dan `SUPABASE_PUBLISHABLE_KEY` di `config.js` |
-| "Email atau password salah" | Cek user di Authentication → Users. Pastikan sudah *Auto Confirm* |
-| Di console browser muncul error **CORS** / *Failed to fetch* | `ALLOWED_ORIGINS` belum cocok (harus `https://USERNAME.github.io` persis), **atau** Verify JWT belum dimatikan |
-| "Origin tidak diizinkan." | Sama seperti di atas: cek `ALLOWED_ORIGINS` |
-| "API key Sahabat-AI tidak valid." | Key salah atau bukan tipe **API**. Cek `SAHABAT_API_KEY` |
-| "...tidak aktif / akun dinonaktifkan" | Key kedaluwarsa atau dinonaktifkan. Buat key baru di Create Keys |
-| "Kuota token Sahabat-AI habis." | Top up di **Buy Packages** |
-| "Tidak bisa menghubungi API Sahabat-AI" | Server API mungkin membatasi akses dari luar jaringan tertentu. Kalau `curl` dari laptop berhasil tapi dari Supabase gagal, tanyakan ke tim Sahabat-AI apakah ada whitelist IP |
-| Detail error lain | **Edge Functions → chat → Logs**, dan kolom `error_detail` di `chat_log` |
+| "Email ini belum terdaftar…" | Email belum ada di `allowed_emails`, salah ketik, ada huruf besar, atau `active = false`. |
+| "Server sedang bermasalah" saat login | `SB_ADMIN_KEY` salah, atau tabel belum dibuat (Langkah 3). Cek **Edge Functions → tester-api → Logs**. |
+| "Server belum dikonfigurasi…" | Ada secret yang belum diisi, atau `SESSION_SECRET` kurang dari 32 karakter. |
+| Error **CORS** / *Failed to fetch* | `ALLOWED_ORIGINS` harus persis `https://indosat-b2b.github.io` (tanpa path), dan **Verify JWT** harus mati. |
+| "API key Sahabat-AI tidak valid." | Key salah, atau memakai key SCRIPT, bukan API. |
+| "Kuota token Sahabat-AI habis." | Ajukan top up kuota. |
+| "Tidak bisa menghubungi API Sahabat-AI" | API mungkin membatasi jaringan tertentu. Tanyakan whitelist IP ke tim Sahabat-AI. |
+| Setelah ganti `MODE`, tester terus kembali ke halaman login | Itu normal: sesi lama tidak berlaku setelah mode berubah. Masuk lagi saja. |
 
 ## Catatan
 
-- **Project Supabase gratis bisa otomatis di-pause** kalau tidak ada aktivitas sekitar seminggu. Klik *Restore* di dashboard untuk mengaktifkannya lagi.
-- Setiap pertanyaan memakai token dari wallet Sahabat-AI Anda. Atur `DAILY_LIMIT` sesuai kebutuhan.
-- Beri tahu tester bahwa pertanyaan dan jawaban mereka dicatat untuk evaluasi (sudah tertulis di footer UI).
-- `<meta name="robots" content="noindex">` sudah dipasang supaya web tidak muncul di Google.
+- Project Supabase gratis bisa otomatis di-pause kalau tidak aktif sekitar seminggu. Klik **Restore** di dashboard.
+- Setiap pertanyaan memakai token dari wallet Sahabat-AI. Atur `DAILY_LIMIT` sesuai kuota.
+- Tester sudah diberi tahu di UI bahwa pertanyaan dan jawaban dicatat untuk evaluasi.

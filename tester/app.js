@@ -1,22 +1,22 @@
 // =====================================================================
 // B2B ICT Chatbot — web app tester
-// MODE "demo": jawaban contoh lokal, tanpa login.
-// MODE "live": login Supabase → Edge Function "chat" → API Sahabat-AI (SSE).
+// MODE "demo": jawaban contoh lokal, tanpa backend.
+// MODE "live": login email (allowlist di server) → Edge Function "tester-api" → API Sahabat-AI (SSE).
+// Halaman login ada di ../index.html; tanpa sesi yang valid, user diarahkan ke sana.
 // =====================================================================
 import { marked } from "https://cdn.jsdelivr.net/npm/marked@18.4.1/+esm";
 import DOMPurify from "https://cdn.jsdelivr.net/npm/dompurify@3.5.1/+esm";
 
 const CFG = window.APP_CONFIG || {};
-const LIVE = String(CFG.MODE || "demo").toLowerCase() === "live";
-const CHAT_ENDPOINT = `${CFG.SUPABASE_URL}/functions/v1/chat`;
-
-let supabase = null; // dibuat hanya di mode live
+const S = window.AirmSession;
+const LIVE = S.live;
+const LOGIN_URL = "../";
+let session = null; // { email, name, token?, exp, mode }
 
 // ---------- elemen ----------
 const $ = (id) => document.getElementById(id);
 const app = $("app"), thread = $("thread"), stage = $("stage");
 const composer = $("composer"), queryEl = $("query"), sendBtn = $("send-btn");
-const loginView = $("login-view"), loginForm = $("login-form"), loginBtn = $("login-btn"), loginError = $("login-error");
 
 // ---------- state ----------
 let user = null;           // { email }
@@ -321,22 +321,18 @@ async function run(query, action) {
   queryEl.focus();
 }
 
-// ---------- backend: LIVE (Supabase Edge Function → Sahabat-AI) ----------
-async function streamLive(query, action, h) {
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) { showLogin(); throw new Error("Sesi habis, silakan login ulang."); }
+// ---------- backend: LIVE (Edge Function "tester-api" → Sahabat-AI) ----------
+function goLogin() {
+  S.clear();
+  location.replace(LOGIN_URL);
+}
 
-  const res = await fetch(CHAT_ENDPOINT, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${session.access_token}`,
-      apikey: CFG.SUPABASE_PUBLISHABLE_KEY,
-    },
-    body: JSON.stringify({ query, conversation_key: current.id, action }),
-  });
+async function streamLive(query, action, h) {
+  const res = await S.api(action === "retry" ? "retry" : "chat",
+    { query, conversation_key: current.id }, session.token);
   h.messageId(res.headers.get("x-message-id"));
 
+  if (res.status === 401) { setTimeout(goLogin, 1500); throw new Error("Sesi sudah habis. Mengarahkan ke halaman masuk…"); }
   if (!res.ok || !(res.headers.get("content-type") || "").includes("text/event-stream")) {
     let m = `Error ${res.status}`;
     try { const j = await res.json(); m = j.error || m; if (j.detail) console.warn(j.detail); } catch { /* ignore */ }
@@ -374,8 +370,8 @@ async function streamDemo(query, h) {
   const answer =
     `Ini **jawaban contoh** dari mode demo. Pertanyaan Anda:\n\n> ${query.replace(/\n/g, " ")}\n\n` +
     `Setelah chatbot Anda live, jawaban di sini akan datang langsung dari **Sahabat-AI**. Yang perlu dilakukan:\n\n` +
-    `1. Siapkan Supabase & Edge Function \`chat\` (lihat README).\n` +
-    `2. Isi \`SUPABASE_URL\` dan \`SUPABASE_PUBLISHABLE_KEY\` di \`config.js\`.\n` +
+    `1. Siapkan Supabase, allowlist email & Edge Function \`tester-api\` (lihat README).\n` +
+    `2. Isi \`API_URL\` di \`tester/config.js\`.\n` +
     `3. Ubah \`MODE\` menjadi \`"live"\`.\n\n` +
     `Tombol 👍 👎 di bawah jawaban dipakai business user untuk menilai kualitas jawaban.`;
   h.sources([{ title: "Contoh sumber: halaman layanan", url: location.origin + "/" }]);
@@ -396,91 +392,45 @@ async function giveFeedback(m, value, note, activeBtn, otherBtn) {
   if (!LIVE || !m.messageId) { toast("Terima kasih atas feedback-nya"); return; }
 
   for (let attempt = 1; attempt <= 4; attempt++) {
-    const { data, error } = await supabase.from("chat_log")
-      .update({ feedback: value, feedback_note: note || null })
-      .eq("message_id", m.messageId).select("id");
-    if (error) { toast("Gagal menyimpan feedback"); console.warn(error); return; }
-    if (data?.length) { toast("Terima kasih atas feedback-nya"); return; }
+    try {
+      const res = await S.api("feedback", { message_id: m.messageId, value, note: note || null }, session.token);
+      if (res.ok) { toast("Terima kasih atas feedback-nya"); return; }
+      if (res.status === 401) { goLogin(); return; }
+      if (res.status !== 409) { toast("Gagal menyimpan feedback"); return; }
+    } catch { /* jaringan, coba lagi */ }
     await new Promise((r) => setTimeout(r, 1200)); // log server mungkin belum selesai ditulis
   }
   toast("Feedback belum tersimpan, coba lagi sebentar");
 }
 
-// ---------- auth ----------
-function showLogin() {
-  app.hidden = true;
-  loginView.hidden = false;
-}
-
-function enterApp(email, event) {
-  user = { email };
-  const name = email.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+// ---------- sesi ----------
+function enterApp() {
+  user = { email: session.email };
+  const name = String(session.name || session.email.split("@")[0]).replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
   $("user-name").textContent = name.split(" ")[0] || "user";
-  $("user-email").textContent = LIVE ? email : "Mode demo · tanpa login";
+  $("user-email").textContent = LIVE ? session.email : `${session.email} · mode demo`;
   $("avatar").textContent = (name[0] || "?").toUpperCase();
-  $("logout-btn").hidden = !LIVE;
-  loginView.hidden = true;
   app.hidden = false;
   load();
   newChat();
-  if (LIVE && event) logAccess(event);
 }
-
-function logAccess(event) {
-  supabase.from("access_log").insert({ event, user_agent: navigator.userAgent.slice(0, 300) })
-    .then(({ error }) => error && console.warn("access_log:", error.message));
-}
-
-loginForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  loginError.hidden = true;
-  const email = $("email").value.trim().toLowerCase();
-  const domain = (CFG.ALLOWED_EMAIL_DOMAIN || "").toLowerCase();
-  if (domain && !email.endsWith("@" + domain)) {
-    loginError.textContent = `Gunakan email @${domain}.`;
-    loginError.hidden = false;
-    return;
-  }
-  loginBtn.disabled = true;
-  loginBtn.textContent = "Memproses…";
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password: $("password").value });
-  loginBtn.disabled = false;
-  loginBtn.textContent = "Masuk";
-  if (error) {
-    loginError.textContent = /invalid login/i.test(error.message) ? "Email atau password salah." : error.message;
-    loginError.hidden = false;
-    return;
-  }
-  $("password").value = "";
-  enterApp(data.session.user.email, "login");
-});
 
 $("logout-btn").onclick = async () => {
-  if (!LIVE) return;
-  await supabase.from("access_log").insert({ event: "logout", user_agent: navigator.userAgent.slice(0, 300) });
-  await supabase.auth.signOut();
-  showLogin();
+  if (LIVE) { try { await S.api("logout", {}, session.token); } catch { /* tetap keluar */ } }
+  goLogin();
 };
 
 // ---------- mulai ----------
 (async () => {
   applyConfig();
-  if (!LIVE) { enterApp("demo@" + (CFG.ALLOWED_EMAIL_DOMAIN || "example.com"), null); return; }
-
-  if (!CFG.SUPABASE_URL || CFG.SUPABASE_URL.includes("YOUR-PROJECT-REF")) {
-    showLogin();
-    loginError.textContent = 'MODE "live" butuh SUPABASE_URL & SUPABASE_PUBLISHABLE_KEY di config.js.';
-    loginError.hidden = false;
-    loginBtn.disabled = true;
-    return;
+  session = S.get();
+  if (!session) { goLogin(); return; }
+  if (LIVE && !S.apiReady) { alert("API_URL belum diisi di tester/config.js."); return; }
+  enterApp();
+  if (LIVE) {
+    try {
+      const res = await S.api("open", {}, session.token);
+      if (res.status === 401) goLogin(); // email dinonaktifkan / token kedaluwarsa
+    } catch { /* abaikan, chat tetap bisa dicoba */ }
   }
-  const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm");
-  supabase = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_PUBLISHABLE_KEY, {
-    auth: { storageKey: "b2b-chat-tester-auth", persistSession: true, autoRefreshToken: true },
-  });
-  supabase.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") showLogin(); });
-
-  const { data: { session } } = await supabase.auth.getSession();
-  if (session) enterApp(session.user.email, "open");
-  else showLogin();
 })();

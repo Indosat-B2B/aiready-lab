@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
   <script src="config.js"></script>
+  <script src="session.js"></script>
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -35,25 +36,6 @@
     <symbol id="i-retry" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5M19 4v4h-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </svg>
-
-  <!-- ============ LOGIN (mode live) ============ -->
-  <main id="login-view" class="login-view" hidden>
-    <form id="login-form" class="login-card" autocomplete="on">
-      <svg class="logo lg"><use href="#i-logo"/></svg>
-      <h1 data-bot-name>B2B ICT Chatbot</h1>
-      <span class="badge">Tester Internal</span>
-      <p class="muted">Masuk dengan akun yang diberikan admin.</p>
-
-      <label for="email">Email</label>
-      <input id="email" type="email" required autocomplete="username" placeholder="nama@ioh.co.id" />
-      <label for="password">Password</label>
-      <input id="password" type="password" required autocomplete="current-password" placeholder="••••••••" />
-
-      <button id="login-btn" type="submit" class="btn-primary">Masuk</button>
-      <p id="login-error" class="error" role="alert" hidden></p>
-      <p class="muted small center">Belum punya akun? Hubungi admin pengujian.</p>
-    </form>
-  </main>
 
   <!-- ============ APP ============ -->
   <div id="app" class="app" hidden>

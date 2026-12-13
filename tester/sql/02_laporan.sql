@@ -1,22 +1,22 @@
 -- =====================================================================
 -- Query laporan untuk admin — jalankan di Supabase SQL Editor
--- (jalankan satu per satu: blok/select query-nya lalu Run)
--- Semua waktu ditampilkan dalam WIB.
+-- (blok satu query lalu Run). Semua waktu ditampilkan dalam WIB.
 -- =====================================================================
 
--- A) Siapa saja yang masuk, terakhir kapan, dan seberapa aktif
+-- A) Siapa saja yang sudah mencoba, terakhir kapan, dan seberapa aktif
 select
-  u.email,
-  u.last_sign_in_at at time zone 'Asia/Jakarta'                     as terakhir_login_wib,
-  (select count(*) from public.access_log a where a.user_id = u.id)  as jumlah_kunjungan,
-  (select count(*) from public.chat_log  c where c.user_id = u.id)   as jumlah_pertanyaan,
-  (select count(*) from public.chat_log  c where c.user_id = u.id and c.feedback =  1) as jempol_atas,
-  (select count(*) from public.chat_log  c where c.user_id = u.id and c.feedback = -1) as jempol_bawah
-from auth.users u
-order by u.last_sign_in_at desc nulls last;
+  a.email,
+  a.full_name,
+  a.active,
+  (select max(l.created_at) from public.access_log l where l.email = a.email and l.event = 'login') at time zone 'Asia/Jakarta' as terakhir_login_wib,
+  (select count(*) from public.chat_log c where c.email = a.email)                     as jumlah_pertanyaan,
+  (select count(*) from public.chat_log c where c.email = a.email and c.feedback =  1) as jempol_atas,
+  (select count(*) from public.chat_log c where c.email = a.email and c.feedback = -1) as jempol_bawah
+from public.allowed_emails a
+order by terakhir_login_wib desc nulls last;
 
--- B) Riwayat akses terbaru (login / buka halaman / logout)
-select created_at at time zone 'Asia/Jakarta' as waktu_wib, email, event, user_agent
+-- B) Riwayat akses terbaru (termasuk percobaan login yang ditolak)
+select created_at at time zone 'Asia/Jakarta' as waktu_wib, email, event, ip, user_agent
 from public.access_log
 order by created_at desc
 limit 200;
@@ -40,3 +40,9 @@ select created_at at time zone 'Asia/Jakarta' as waktu_wib, email, query, status
 from public.chat_log
 where status <> 'ok'
 order by created_at desc;
+
+-- F) Pemakaian per hari (untuk memantau kuota token)
+select (created_at at time zone 'Asia/Jakarta')::date as tanggal, count(*) as pertanyaan, count(distinct email) as user_aktif
+from public.chat_log
+group by 1
+order by 1 desc;

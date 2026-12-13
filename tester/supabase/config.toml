@@ -1,5 +1,5 @@
 # Hanya dipakai kalau deploy lewat Supabase CLI.
-# Verifikasi login dilakukan di dalam function (lihat index.ts),
-# jadi pengecekan JWT di level platform dimatikan agar preflight CORS lolos.
-[functions.chat]
+# Function ini memakai token sesi sendiri (login email + allowlist),
+# jadi verifikasi JWT bawaan Supabase dimatikan.
+[functions.tester-api]
 verify_jwt = false

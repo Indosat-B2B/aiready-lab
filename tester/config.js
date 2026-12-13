@@ -1,17 +1,20 @@
 // =====================================================================
-// Konfigurasi web chat — file yang perlu Anda sesuaikan.
-// Nilai di sini AMAN untuk publik. JANGAN taruh API key Sahabat-AI di sini.
+// Konfigurasi AI Ready in Minutes · Testing
+// Dipakai oleh halaman login (../index.html) dan halaman tester.
+// Nilai di sini PUBLIK. JANGAN taruh API key, secret, atau daftar email di sini.
+// Daftar email yang diizinkan ada di Supabase (tabel allowed_emails).
 // =====================================================================
 window.APP_CONFIG = {
-  // "demo" : jawaban contoh, tanpa login — untuk melihat & menyesuaikan tampilan.
-  // "live" : login Supabase + jawaban dari chatbot Sahabat-AI (lewat Edge Function "chat").
+  // "demo" : tanpa backend — email @ioh.co.id apa pun bisa masuk, jawaban hanya contoh.
+  // "live" : email dicek ke allowlist di server, jawaban dari chatbot Sahabat-AI.
   MODE: "demo",
 
-  // Wajib diisi untuk MODE "live" (Supabase → Project Settings → API Keys)
-  SUPABASE_URL: "https://YOUR-PROJECT-REF.supabase.co",
-  SUPABASE_PUBLISHABLE_KEY: "sb_publishable_xxxxxxxxxxxxxxxxxxxxxxxx",
+  // Wajib untuk MODE "live": URL Edge Function "tester-api"
+  // (Supabase → Edge Functions → tester-api → salin URL-nya)
+  API_URL: "https://YOUR-PROJECT-REF.supabase.co/functions/v1/tester-api",
 
   // Tampilan
+  APP_NAME: "AI Ready in Minutes",
   CHATBOT_NAME: "B2B ICT Chatbot",
   GREETING: "Ada yang bisa dibantu hari ini?",
   PLACEHOLDER: "Tanya apa saja tentang layanan B2B ICT…",
@@ -23,6 +26,6 @@ window.APP_CONFIG = {
   ],
   FOOTER: "Versi pengujian internal · Pertanyaan & jawaban dicatat untuk evaluasi chatbot.",
 
-  // Validasi di form login (pengamanan sesungguhnya ada di server)
+  // Hanya untuk validasi cepat di form login (pengecekan sebenarnya di server)
   ALLOWED_EMAIL_DOMAIN: "ioh.co.id",
 };
