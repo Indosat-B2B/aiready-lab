@@ -116,4 +116,4 @@ See the table in [`tester/README.md`](tester/README.md#troubleshooting). Functio
 
 ## Maintainer
 
-Indosat Business · B2B: *add the owner's name and contact here.*
+B2B ICT Product
